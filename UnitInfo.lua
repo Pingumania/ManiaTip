@@ -4,14 +4,6 @@ local _, ns = ...
 -- Reaction color lookup
 --------------------------------------------------------------------------------------------------------
 
-local function Plain(value, fallback)
-	if issecretvalue(value) then
-		return fallback
-	end
-
-	return value
-end
-
 local Transliterate = C_Intl and C_Intl.Transliterate
 local latinNames = {}
 
@@ -335,15 +327,13 @@ local function BuildGuildDisplay(unit, guild)
 		return nil
 	end
 
-	local sameGuild = Plain(UnitIsInMyGuild(unit), false)
-	local guildColorMarkup = '|cff' .. (sameGuild and ns.Config.sameGuildColor or ns.Config.guildColor):sub(3)
+	local guildColorMarkup = '|cff' .. (UnitIsInMyGuild(unit) and ns.Config.sameGuildColor or ns.Config.guildColor):sub(3)
 	return ("%s<%s>|r"):format(guildColorMarkup, Latin(guild))
 end
 
 -- Returns the formatted "Level NN Classification" line text.
 local function BuildLevelDisplay(unit, isPlayer, classID)
-	local isPet = (UnitIsWildBattlePet and Plain(UnitIsWildBattlePet(unit), false))
-		or (UnitIsBattlePetCompanion and Plain(UnitIsBattlePetCompanion(unit), false))
+	local isPet = (UnitIsWildBattlePet and UnitIsWildBattlePet(unit)) or (UnitIsBattlePetCompanion and UnitIsBattlePetCompanion(unit))
 
 	local level
 	if isPet then
@@ -351,10 +341,10 @@ local function BuildLevelDisplay(unit, isPlayer, classID)
 	else
 		level = UnitLevel(unit)
 	end
-	level = Plain(level) or -1
+	level = level or -1
 
 	-- level -1 is a boss regardless of what classification actually says.
-	local classification = level == -1 and "worldboss" or (Plain(UnitClassification(unit)) or "")
+	local classification = level == -1 and "worldboss" or UnitClassification(unit)
 
 	local unitInfo
 	if isPlayer then
@@ -380,12 +370,13 @@ local function BuildTargetDisplay(unit)
 	end
 
 	local text = ns.GenerateHexColorMarkup(ns.Config.targetColor)..BINDING_HEADER_TARGETING..": "
-	if Plain(UnitIsUnit("player", target), false) then
+	local isSelf = UnitIsUnit("player", target)
+	if not issecretvalue(isSelf) and isSelf then
 		text = text..ns.COLOR_WARNING..ns.Config.targetYouText.." |r"
 	end
 
 	local targetClassID = select(2, UnitClass(target))
-	if Plain(UnitIsPlayer(target), false) and targetClassID then
+	if UnitIsPlayer(target) and targetClassID then
 		return text..C_ClassColor.GetClassColor(targetClassID):GenerateHexColorMarkup()..Latin(UnitName(target))
 	end
 
@@ -431,8 +422,9 @@ local function GetTooltipUnit(tip)
 end
 
 local function FindLevelLineFromData(data)
+	local text
 	for i, lineData in ipairs(data.lines) do
-		local text = Plain(lineData.leftText)
+		text = not issecretvalue(lineData.leftText) and lineData.leftText
 		if text and strfind(text, "^"..LEVEL.." [%d%?]+") then
 			return i
 		end
@@ -457,7 +449,10 @@ local function PrepareUnitLines(tip, data)
 	end
 
 	local _, classID = UnitClassFromGUID(data.guid)
-	local isPlayer = Plain(UnitIsPlayer(unit), classID ~= nil)
+	if not issecretvalue(classID) and not classID then
+		_, classID = UnitClass(unit)
+	end
+	local isPlayer = classID ~= nil and UnitIsPlayer(unit)
 	current.unit, current.classID, current.isPlayer = unit, classID, isPlayer
 	if isPlayer then
 		local guild = GetGuildInfo(unit)
@@ -477,7 +472,7 @@ local function PrepareUnitLines(tip, data)
 	local factionLine = levelLine and data.lines[levelLine + (isPlayer and 2 or 1)]
 	local text
 	for _, line in ipairs(data.lines) do
-		text = Plain(line.leftText)
+		text = not issecretvalue(line.leftText) and line.leftText
 		if text == PVP_ENABLED then
 			droppedLines[line] = ns.Config.hidePvpText
 		elseif line == factionLine or text == FACTION_ALLIANCE or text == FACTION_HORDE then

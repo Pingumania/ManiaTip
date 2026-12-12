@@ -1,3 +1,9 @@
+### v23
+
+* Fix tooltip lines going missing when unit info is restricted
+
+*****
+
 ### v22
 
 * Fix a trailing dash after player names in WoW Forever
